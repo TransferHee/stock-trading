@@ -22,13 +22,14 @@ def test_exit_sells_all_and_sells_come_first():
     holdings = pd.Series({"a": 5})
     prices = pd.Series({"a": 100.0, "b": 100.0})
     d = portfolio.rebalance(w, holdings, prices, cash=500)
-    assert list(d.items()) == [("a", -5), ("b", 5)]
+    assert list(d.items()) == [("a", -5), ("b", 4)]  # 0.5 * 1000 * 0.99 / 100
 
 
 def test_small_resize_of_kept_position_is_skipped():
     w = pd.Series({"a": 0.5})
     prices = pd.Series({"a": 10.0})
-    # equity 10_000, target 500 shares; holding 490 -> change worth 100 < 2% of equity
+    # equity 10_000 -> target 495 shares (1% cash buffer)
+    # holding 490 -> change worth 50 < 2% of equity
     assert portfolio.rebalance(w, pd.Series({"a": 490}), prices, cash=5100).empty
-    # holding 400 -> change worth 1000 >= 2% of equity
-    assert portfolio.rebalance(w, pd.Series({"a": 400}), prices, cash=6000).to_dict() == {"a": 100}
+    # holding 400 -> change worth 950 >= 2% of equity
+    assert portfolio.rebalance(w, pd.Series({"a": 400}), prices, cash=6000).to_dict() == {"a": 95}

@@ -9,6 +9,7 @@ import pandas as pd
 
 N_POSITIONS = 10
 BAND = 0.02  # skip resizing a kept position when the change is under 2% of equity
+CASH_BUFFER = 0.01  # keep 1% of equity in cash for fees and slippage
 
 
 def target_weights(scores: pd.Series, n: int = N_POSITIONS) -> pd.Series:
@@ -27,8 +28,9 @@ def target_weights(scores: pd.Series, n: int = N_POSITIONS) -> pd.Series:
 def rebalance(weights: pd.Series, holdings: pd.Series, prices: pd.Series, cash: float) -> pd.Series:
     """Share changes needed to move from current holdings to target weights.
 
-    Entries and exits always trade. A kept position is resized only when the
-    change is worth at least `BAND` of total equity.
+    Targets are sized on equity minus `CASH_BUFFER`. Entries and exits always
+    trade. A kept position is resized only when the change is worth at least
+    `BAND` of total equity.
 
     Args:
         weights: Target weight per ticker.
@@ -41,7 +43,8 @@ def rebalance(weights: pd.Series, holdings: pd.Series, prices: pd.Series, cash: 
     """
     equity = cash + (holdings * prices.loc[holdings.index]).sum()
     tickers = weights.index.union(holdings.index)
-    target = np.floor(weights.reindex(tickers, fill_value=0) * equity / prices.loc[tickers])
+    budget = weights.reindex(tickers, fill_value=0) * equity * (1 - CASH_BUFFER)
+    target = np.floor(budget / prices.loc[tickers])
     current = holdings.reindex(tickers, fill_value=0)
     delta = (target - current).astype(int)
 

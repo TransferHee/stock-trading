@@ -23,6 +23,7 @@
 | `src/trader/strategies/` | 갈아끼우는 규칙 전략 (`score(closes) -> 점수` 함수 하나 = 전략 하나) |
 | `src/trader/strategies/momentum.py` | 200일선 위 종목의 변동성 조정 12-1 모멘텀 |
 | `src/trader/portfolio.py` | 상위 10종목 1/10 고정 비중(나머지 현금), 2% 밴드 리밸런싱 주문 |
+| `src/trader/backtest.py` | 일별 백테스트(전일 종가 시그널 → 당일 시가 체결, 비용 반영)와 성과 리포트 |
 
 ## 로드맵
 
@@ -43,4 +44,5 @@ uv run pytest
 
 uv run python -m trader.data.ohlcv 005930 000660   # 일봉 수집
 uv run python -m trader.data.universe              # KOSPI200 구성종목 스냅샷
+uv run python -m trader.backtest 005930 000660     # 수집한 종목으로 백테스트 (벤치마크 069500도 수집 필요)
 ```

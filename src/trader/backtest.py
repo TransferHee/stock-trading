@@ -1,0 +1,105 @@
+"""Daily backtest: signal on yesterday's closes, trade at today's open.
+
+Mirrors the live plan (run before the open on the previous close, order at
+the open). A ticker with no positive open that day (halted or not listed)
+is not traded; held positions in it are carried as they are.
+
+Usage:
+    uv run python -m trader.backtest 005930 000660 ...   # tickers already collected
+"""
+
+import sys
+from collections.abc import Callable
+
+import numpy as np
+import pandas as pd
+
+from trader.data.ohlcv import load_panel
+from trader.portfolio import N_POSITIONS, rebalance, target_weights
+from trader.strategies import momentum
+
+FEE = 0.00015  # brokerage commission, each side
+SELL_TAX = 0.002  # securities transaction tax on sells (check the current rate)
+SLIPPAGE = 0.001  # price impact, each side
+BENCHMARK = "069500"  # KODEX 200 ETF
+
+
+def run(
+    score_fn: Callable[[pd.DataFrame], pd.Series],
+    opens: pd.DataFrame,
+    closes: pd.DataFrame,
+    cash: float = 10_000_000,
+    n: int = N_POSITIONS,
+    start: str | None = None,
+) -> pd.DataFrame:
+    """Simulate daily rebalancing.
+
+    Args:
+        score_fn: Strategy `score` function (see `trader.strategies`).
+        opens: Open prices, indexed by date, one column per ticker.
+        closes: Close prices, same shape as `opens`.
+        cash: Starting cash.
+        n: Number of positions.
+        start: First trading date (YYYY-MM-DD); earlier rows are history only.
+
+    Returns:
+        Daily rows with equity, cash, positions and turnover (traded value / equity).
+    """
+    holdings = pd.Series(dtype=float)
+    marks = closes.ffill()
+    rows = {}
+    for i in range(1, len(closes)):
+        day = closes.index[i]
+        if start and day < pd.Timestamp(start):
+            continue
+
+        px = opens.iloc[i]
+        ok = px > 0
+        weights = target_weights(score_fn(closes.iloc[:i]), n)
+        weights = weights[ok.reindex(weights.index, fill_value=False)]
+        held = holdings[ok.reindex(holdings.index, fill_value=False)]
+        orders = rebalance(weights, held, px, cash)
+
+        value = orders * px.loc[orders.index] * (1 + SLIPPAGE * np.sign(orders))
+        cash -= value.sum() + value.abs().sum() * FEE - value[value < 0].sum() * SELL_TAX
+        holdings = holdings.add(orders, fill_value=0)
+        holdings = holdings[holdings != 0]
+
+        equity = cash + (holdings * marks.iloc[i].loc[holdings.index]).sum()
+        rows[day] = (equity, cash, len(holdings), value.abs().sum() / equity)
+    return pd.DataFrame.from_dict(
+        rows, orient="index", columns=["equity", "cash", "positions", "turnover"]
+    )
+
+
+def report(equity: pd.Series) -> dict[str, float]:
+    """Performance summary of a value series.
+
+    Args:
+        equity: Portfolio (or benchmark) value indexed by date.
+
+    Returns:
+        total_return, cagr, mdd (max drawdown, negative) and sharpe (annualized, rf=0).
+    """
+    growth = equity.iloc[-1] / equity.iloc[0]
+    years = (equity.index[-1] - equity.index[0]).days / 365.25
+    r = equity.pct_change().dropna()
+    return {
+        "total_return": growth - 1,
+        "cagr": growth ** (1 / years) - 1,
+        "mdd": (equity / equity.cummax() - 1).min(),
+        "sharpe": r.mean() / r.std() * np.sqrt(252),
+    }
+
+
+if __name__ == "__main__":
+    tickers = sys.argv[1:]
+    closes = load_panel(tickers)
+    start = str((closes.index[0] + pd.DateOffset(years=1)).date())
+    result = run(momentum.score, load_panel(tickers, "open"), closes, start=start)
+    bench = load_panel([BENCHMARK])[BENCHMARK].loc[result.index[0] :]
+
+    for name, values in [("strategy", result["equity"]), (BENCHMARK, bench)]:
+        print(name, {k: round(float(v), 3) for k, v in report(values).items()})
+    print("avg positions", round(result["positions"].mean(), 1))
+    print("annual turnover", round(result["turnover"].sum() / (len(result) / 252), 2))

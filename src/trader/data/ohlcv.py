@@ -5,6 +5,7 @@ Usage:
 """
 
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -50,21 +51,24 @@ def load_ohlcv(ticker: str, data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
     return pd.read_parquet(data_dir / f"{ticker}.parquet")
 
 
-def load_closes(tickers: list[str], data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
-    """Load stored close prices for several tickers side by side.
+def load_panel(
+    tickers: list[str], field: str = "close", data_dir: Path = DEFAULT_DATA_DIR
+) -> pd.DataFrame:
+    """Load one stored OHLCV field for several tickers side by side.
 
     Args:
         tickers: 6-digit KRX tickers.
+        field: Column to load: open, high, low, close or volume.
         data_dir: Directory holding `{ticker}.parquet` files.
 
     Returns:
-        Close prices indexed by date, one column per ticker (NaN where a
-        ticker was not listed).
+        Values indexed by date, one column per ticker (NaN where a ticker
+        was not listed).
 
     Raises:
         FileNotFoundError: If a ticker has not been collected yet.
     """
-    return pd.DataFrame({t: load_ohlcv(t, data_dir)["close"] for t in tickers})
+    return pd.DataFrame({t: load_ohlcv(t, data_dir)[field] for t in tickers})
 
 
 def update_ohlcv(
@@ -87,6 +91,10 @@ def update_ohlcv(
 
     Returns:
         The full stored OHLCV after the update.
+
+    Raises:
+        RuntimeError: If the source returns nothing for a ticker that has
+            stored data; the stored file is left untouched.
     """
     end = end or date.today()
     path = data_dir / f"{ticker}.parquet"
@@ -102,6 +110,8 @@ def update_ohlcv(
         else:
             df = pd.concat([old.iloc[:-1], new])
 
+    if df.empty and not old.empty:
+        raise RuntimeError(f"Empty response for {ticker}; kept stored data.")
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path)
     return df
@@ -110,4 +120,5 @@ def update_ohlcv(
 if __name__ == "__main__":
     for t in sys.argv[1:]:
         rows = update_ohlcv(t)
+        time.sleep(1)  # be gentle with the data source
         print(f"{t}: {len(rows)} rows, last {rows.index[-1].date() if len(rows) else '-'}")

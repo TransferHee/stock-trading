@@ -67,3 +67,12 @@ def test_no_new_trading_days(market, tmp_path):
     ohlcv.update_ohlcv("005930", tmp_path, end=date(2024, 12, 6))
     df = ohlcv.update_ohlcv("005930", tmp_path, end=date(2024, 12, 8))  # weekend
     assert df["close"].tolist() == [100]
+
+
+def test_empty_response_keeps_stored_data(market, tmp_path):
+    market.prices = {"2024-12-02": 100}
+    ohlcv.update_ohlcv("005930", tmp_path, end=date(2024, 12, 2))
+    market.prices = {}
+    with pytest.raises(RuntimeError):
+        ohlcv.update_ohlcv("005930", tmp_path, end=date(2024, 12, 3))
+    assert ohlcv.load_ohlcv("005930", tmp_path)["close"].tolist() == [100]
