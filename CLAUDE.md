@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-키움 REST API 기반 **규칙 + LLM 하이브리드** 국내주식 자동매매 에이전트. 하루 1회 리밸런싱(스윙/중장기).
+키움 REST API 기반 **규칙 + LLM 하이브리드** 국내주식 자동매매 에이전트. 매일 1회 실행, **월 1회 리밸런싱**(중장기). 매일 리밸런싱은 거래 비용이 수익의 절반을 잠식해 폐기 (#22).
 
 ## 철학
 
@@ -27,7 +27,7 @@
 - `src/trader/strategies/` — 갈아끼우는 규칙 전략. 전략 = `score(closes, **params) -> Series` 함수 하나를 가진 파일 하나
   - `momentum.py` — 200일선 위 종목의 변동성 조정 12-1 모멘텀
   - 새 전략은 파일 추가만. 클래스·레지스트리·설정 파일 없이 함수를 인자로 넘겨 선택, 변형은 `functools.partial`
-- `src/trader/portfolio.py` — 상위 10종목 1/10 고정 비중(나머지 현금), 2% 밴드 리밸런싱 주문, 1% 현금 버퍼
+- `src/trader/portfolio.py` — 상위 10종목 1/10 고정 비중(나머지 현금), 2% 밴드 리밸런싱 주문, 1% 현금 버퍼, 월 첫 거래일 리밸런싱(`REBALANCE_FREQ`)
 - `src/trader/backtest.py` — 전일 종가 시그널 → 당일 시가 체결, 수수료·매도세·슬리피지 반영. `run(score_fn, opens, closes)`, `report(equity)`
 - `tests/` — pytest (외부 API는 monkeypatch로 대체)
 - 로컬 데이터는 `/data/` (git 제외)

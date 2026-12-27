@@ -2,12 +2,15 @@
 
 Each of the top N candidates gets a fixed 1/N weight; fewer candidates
 leave the rest in cash, which de-risks automatically in weak markets.
+Rebalancing happens once a month: daily rebalancing churned ~28x a year
+and costs ate about half the return (see issue #22).
 """
 
 import numpy as np
 import pandas as pd
 
 N_POSITIONS = 10
+REBALANCE_FREQ = "M"  # pandas period: rebalance on the first trading day of each month
 BAND = 0.02  # skip resizing a kept position when the change is under 2% of equity
 CASH_BUFFER = 0.01  # keep 1% of equity in cash for fees and slippage
 

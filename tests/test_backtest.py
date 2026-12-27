@@ -23,7 +23,7 @@ def always(ticker: str):
 def test_buys_at_open_and_marks_at_close():
     opens = prices([10, 10, 10, 10], [10, 10, 10, 10])
     closes = prices([10, 10, 20, 20], [10, 10, 10, 10])
-    r = backtest.run(always("a"), opens, closes, cash=1000, n=1)
+    r = backtest.run(always("a"), opens, closes, cash=1000, n=1, freq="D")
     # day 1: buy floor(1000 * 0.99 / 10) = 99 shares at open 10
     assert r["positions"].tolist() == [1, 1, 1]
     assert r["equity"].tolist() == [1000, 1000 + 99 * 10, 1000 + 99 * 10]
@@ -37,14 +37,14 @@ def test_signal_sees_only_past_rows():
         return pd.Series(dtype=float)
 
     opens = closes = prices([1, 1, 1, 1], [1, 1, 1, 1])
-    backtest.run(spy, opens, closes)
+    backtest.run(spy, opens, closes, freq="D")
     assert seen == list(DAYS[:-1])
 
 
 def test_halted_ticker_not_traded_until_it_opens():
     opens = prices([0, 0, 10, 10], [10, 10, 10, 10])
     closes = prices([10, 10, 10, 10], [10, 10, 10, 10])
-    r = backtest.run(always("a"), opens, closes, cash=1000, n=1)
+    r = backtest.run(always("a"), opens, closes, cash=1000, n=1, freq="D")
     assert r["positions"].tolist() == [0, 1, 1]
 
 
@@ -53,6 +53,18 @@ def test_costs_reduce_equity(monkeypatch):
     opens = closes = prices([10, 10, 10, 10], [10, 10, 10, 10])
     r = backtest.run(always("a"), opens, closes, cash=1000, n=1)
     assert r["equity"].iloc[0] == pytest.approx(1000 - 99 * 10 * 0.01)
+
+
+def test_monthly_trades_only_on_first_trading_day_of_month():
+    days = pd.bdate_range("2024-01-29", periods=6)  # Jan 29 .. Feb 5
+    flat = pd.DataFrame({"a": 10.0, "b": 10.0}, index=days)
+
+    def flips_after_first_day(closes: pd.DataFrame) -> pd.Series:
+        return pd.Series({"a" if len(closes) == 1 else "b": 1.0})
+
+    r = backtest.run(flips_after_first_day, flat, flat, cash=1000, n=1)
+    # signal says b from Jan 31, but the switch waits for Feb 1
+    assert (r["turnover"] > 0).tolist() == [True, False, True, False, False]
 
 
 def test_report():

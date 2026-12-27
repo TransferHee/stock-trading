@@ -1,8 +1,9 @@
-"""Daily backtest: signal on yesterday's closes, trade at today's open.
+"""Backtest: signal on yesterday's closes, trade at today's open.
 
-Mirrors the live plan (run before the open on the previous close, order at
-the open). A ticker with no positive open that day (halted or not listed)
-is not traded; held positions in it are carried as they are.
+Mirrors the live plan: signal on the previous close, order at the open on
+the first trading day of each rebalancing period. A ticker with no positive
+open that day (halted or not listed) is not traded; held positions in it
+are carried as they are.
 
 Usage:
     uv run python -m trader.backtest 005930 000660 ...   # tickers already collected
@@ -15,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from trader.data.ohlcv import load_panel
-from trader.portfolio import N_POSITIONS, rebalance, target_weights
+from trader.portfolio import N_POSITIONS, REBALANCE_FREQ, rebalance, target_weights
 from trader.strategies import momentum
 
 FEE = 0.00015  # brokerage commission, each side
@@ -31,8 +32,9 @@ def run(
     cash: float = 10_000_000,
     n: int = N_POSITIONS,
     start: str | None = None,
+    freq: str = REBALANCE_FREQ,
 ) -> pd.DataFrame:
-    """Simulate daily rebalancing.
+    """Simulate periodic rebalancing, marking the portfolio every day.
 
     Args:
         score_fn: Strategy `score` function (see `trader.strategies`).
@@ -41,6 +43,7 @@ def run(
         cash: Starting cash.
         n: Number of positions.
         start: First trading date (YYYY-MM-DD); earlier rows are history only.
+        freq: Rebalancing period as a pandas period alias ("D", "W", "M").
 
     Returns:
         Daily rows with equity, cash, positions and turnover (traded value / equity).
@@ -48,25 +51,30 @@ def run(
     holdings = pd.Series(dtype=float)
     marks = closes.ffill()
     rows = {}
+    last_period = None
     for i in range(1, len(closes)):
         day = closes.index[i]
         if start and day < pd.Timestamp(start):
             continue
 
-        px = opens.iloc[i]
-        ok = px > 0
-        weights = target_weights(score_fn(closes.iloc[:i]), n)
-        weights = weights[ok.reindex(weights.index, fill_value=False)]
-        held = holdings[ok.reindex(holdings.index, fill_value=False)]
-        orders = rebalance(weights, held, px, cash)
+        traded = 0.0
+        if day.to_period(freq) != last_period:
+            last_period = day.to_period(freq)
+            px = opens.iloc[i]
+            ok = px > 0
+            weights = target_weights(score_fn(closes.iloc[:i]), n)
+            weights = weights[ok.reindex(weights.index, fill_value=False)]
+            held = holdings[ok.reindex(holdings.index, fill_value=False)]
+            orders = rebalance(weights, held, px, cash)
 
-        value = orders * px.loc[orders.index] * (1 + SLIPPAGE * np.sign(orders))
-        cash -= value.sum() + value.abs().sum() * FEE - value[value < 0].sum() * SELL_TAX
-        holdings = holdings.add(orders, fill_value=0)
-        holdings = holdings[holdings != 0]
+            value = orders * px.loc[orders.index] * (1 + SLIPPAGE * np.sign(orders))
+            cash -= value.sum() + value.abs().sum() * FEE - value[value < 0].sum() * SELL_TAX
+            holdings = holdings.add(orders, fill_value=0)
+            holdings = holdings[holdings != 0]
+            traded = value.abs().sum()
 
         equity = cash + (holdings * marks.iloc[i].loc[holdings.index]).sum()
-        rows[day] = (equity, cash, len(holdings), value.abs().sum() / equity)
+        rows[day] = (equity, cash, len(holdings), traded / equity)
     return pd.DataFrame.from_dict(
         rows, orient="index", columns=["equity", "cash", "positions", "turnover"]
     )
