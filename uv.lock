@@ -1281,6 +1281,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pykrx" },
+    { name = "python-dotenv" },
     { name = "pyyaml" },
 ]
 
@@ -1299,6 +1300,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.7" },
     { name = "pydantic-settings", specifier = ">=2.3" },
     { name = "pykrx", specifier = ">=1.2.10" },
+    { name = "python-dotenv", specifier = ">=1.2.5" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 
