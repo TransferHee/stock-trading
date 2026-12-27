@@ -46,13 +46,13 @@ def update_universe(
             Snapshots fetched before the failure are saved first.
     """
     end = end or date.today()
-    old = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=["date", "ticker"])
-    done = set(pd.to_datetime(old["date"]).dt.to_period("M"))
+    rows = list(pd.read_parquet(path).itertuples(index=False)) if path.exists() else []
+    done = {day.to_period("M") for day, _ in rows}
 
     days = fetch_ohlcv(CALENDAR_TICKER, start, end).index
     firsts = days.to_series().groupby(days.to_period("M")).min()
 
-    rows, failed = [], None
+    failed = None
     for month, day in firsts.items():
         if month in done:
             continue
@@ -62,11 +62,8 @@ def update_universe(
             break
         rows += [(day, t) for t in tickers]
 
-    new = pd.DataFrame(rows, columns=["date", "ticker"])
-    frames = [d for d in (old, new) if not d.empty]
-    df = pd.concat(frames) if frames else new
-    df = df.sort_values(["date", "ticker"], ignore_index=True)
-    df["date"] = pd.to_datetime(df["date"])
+    df = pd.DataFrame(rows, columns=["date", "ticker"]).sort_values(["date", "ticker"])
+    df = df.reset_index(drop=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(path)
     if failed:

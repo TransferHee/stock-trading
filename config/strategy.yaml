@@ -1,5 +1,0 @@
-# Strategy parameters (to be defined in M1)
-universe: kospi200
-rebalance: daily
-max_positions: 10
-max_weight_per_stock: 0.15
