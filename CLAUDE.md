@@ -29,7 +29,8 @@
   - 새 전략은 파일 추가만. 클래스·레지스트리·설정 파일 없이 함수를 인자로 넘겨 선택, 변형은 `functools.partial`
 - `src/trader/portfolio.py` — 상위 10종목 1/10 고정 비중(나머지 현금), 2% 밴드 리밸런싱 주문, 1% 현금 버퍼, 월 첫 거래일 리밸런싱(`REBALANCE_FREQ`)
 - `src/trader/risk.py` — 매일 적용하는 리스크 규칙: 보유 종목이 200일선 아래로 떨어지면 다음 시가에 매도
-- `src/trader/backtest.py` — 전일 종가 시그널 → 당일 시가 체결, 수수료·매도세·슬리피지 반영. `run(score_fn, opens, closes)`, `report(equity)`
+- `src/trader/backtest.py` — 전일 종가 시그널 → 당일 시가 체결, 수수료·매도세·슬리피지 반영. `run(score_fn, opens, closes) -> (daily, decisions)`, `report(equity)`
+- `src/trader/decisions.py` — 결정 기록: 리밸런싱 날 전 종목의 행동·사유·순위·점수, 그 외 날 추세 이탈 매도. 백테스트와 실전이 같은 형식 (자기개선 루프 M5의 입력)
 - `tests/` — pytest (외부 API는 monkeypatch로 대체)
 - 로컬 데이터는 `/data/` (git 제외)
 

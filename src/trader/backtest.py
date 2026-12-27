@@ -12,11 +12,13 @@ Usage:
 
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from trader.data.ohlcv import load_panel
+from trader.decisions import COLUMNS, exit_decisions, rebalance_decisions
 from trader.portfolio import N_POSITIONS, REBALANCE_FREQ, rebalance, target_weights
 from trader.risk import trend_exits
 from trader.strategies import momentum
@@ -25,6 +27,7 @@ FEE = 0.00015  # brokerage commission, each side
 SELL_TAX = 0.002  # securities transaction tax on sells (check the current rate)
 SLIPPAGE = 0.001  # price impact, each side
 BENCHMARK = "069500"  # KODEX 200 ETF
+DECISIONS_PATH = Path("data/decisions/backtest.parquet")
 
 
 def run(
@@ -35,7 +38,7 @@ def run(
     n: int = N_POSITIONS,
     start: str | None = None,
     freq: str = REBALANCE_FREQ,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Simulate periodic rebalancing, marking the portfolio every day.
 
     Args:
@@ -48,11 +51,12 @@ def run(
         freq: Rebalancing period as a pandas period alias ("D", "W", "M").
 
     Returns:
-        Daily rows with equity, cash, positions and turnover (traded value / equity).
+        Daily rows with equity, cash, positions and turnover (traded value / equity),
+        and the decision log (see `trader.decisions`).
     """
     holdings = pd.Series(dtype=float)
     marks = closes.ffill()
-    rows = {}
+    rows, log = {}, []
     last_period = None
     for i in range(1, len(closes)):
         day = closes.index[i]
@@ -64,11 +68,14 @@ def run(
         held = holdings[ok.reindex(holdings.index, fill_value=False)]
         if day.to_period(freq) != last_period:
             last_period = day.to_period(freq)
-            weights = target_weights(score_fn(closes.iloc[:i]), n)
+            scores = score_fn(closes.iloc[:i])
+            weights = target_weights(scores, n)
             weights = weights[ok.reindex(weights.index, fill_value=False)]
             orders = rebalance(weights, held, px, cash)
+            log += rebalance_decisions(day, scores, weights, holdings, orders, px)
         else:
             orders = -held[trend_exits(closes.iloc[:i], held.index)]
+            log += exit_decisions(day, orders, px, "trend_exit")
 
         value = orders * px.loc[orders.index] * (1 + SLIPPAGE * np.sign(orders))
         cash -= value.sum() + value.abs().sum() * FEE - value[value < 0].sum() * SELL_TAX
@@ -78,9 +85,10 @@ def run(
 
         equity = cash + (holdings * marks.iloc[i].loc[holdings.index]).sum()
         rows[day] = (equity, cash, len(holdings), traded / equity)
-    return pd.DataFrame.from_dict(
+    daily = pd.DataFrame.from_dict(
         rows, orient="index", columns=["equity", "cash", "positions", "turnover"]
     )
+    return daily, pd.DataFrame(log, columns=COLUMNS)
 
 
 def report(equity: pd.Series) -> dict[str, float]:
@@ -107,10 +115,14 @@ if __name__ == "__main__":
     tickers = sys.argv[1:]
     closes = load_panel(tickers)
     start = str((closes.index[0] + pd.DateOffset(years=1)).date())
-    result = run(momentum.score, load_panel(tickers, "open"), closes, start=start)
+    result, decisions = run(momentum.score, load_panel(tickers, "open"), closes, start=start)
+    DECISIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    decisions.to_parquet(DECISIONS_PATH)
     bench = load_panel([BENCHMARK])[BENCHMARK].loc[result.index[0] :]
 
     for name, values in [("strategy", result["equity"]), (BENCHMARK, bench)]:
         print(name, {k: round(float(v), 3) for k, v in report(values).items()})
     print("avg positions", round(result["positions"].mean(), 1))
     print("annual turnover", round(result["turnover"].sum() / (len(result) / 252), 2))
+    print(f"decisions -> {DECISIONS_PATH}")
+    print(decisions.groupby(["action", "reason"]).size().to_string())
