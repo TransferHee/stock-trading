@@ -1,1 +1,1 @@
-"""키움 REST API 클라이언트 (인증, 시세, 주문, 잔고). 모의/실전 서버 전환."""
+"""Kiwoom REST API client (auth, quotes, orders, balance); paper/live switch."""

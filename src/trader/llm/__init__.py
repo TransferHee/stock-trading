@@ -1,1 +1,1 @@
-"""LLM(Claude)이 뉴스·공시를 검토해 후보를 필터링/가감점하고 근거를 기록."""
+"""Claude reviews candidates against news and filings, adjusts scores, logs rationale."""

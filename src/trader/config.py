@@ -1,4 +1,4 @@
-"""환경 설정. 값은 .env 또는 환경변수에서 읽는다."""
+"""Runtime settings loaded from .env or environment variables."""
 
 from enum import StrEnum
 
@@ -7,6 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class TradingMode(StrEnum):
+    """Where orders go: nowhere (backtest), Kiwoom mock server, or real account."""
+
     BACKTEST = "backtest"
     PAPER = "paper"
     LIVE = "live"
@@ -19,6 +21,8 @@ KIWOOM_BASE_URLS = {
 
 
 class Settings(BaseSettings):
+    """Application settings."""
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     trading_mode: TradingMode = TradingMode.PAPER
@@ -33,13 +37,23 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_live(self) -> "Settings":
+        """Refuse live mode unless explicitly confirmed.
+
+        Returns:
+            The validated settings.
+
+        Raises:
+            ValueError: If live mode is set without LIVE_TRADING_CONFIRM=true.
+        """
         if self.trading_mode is TradingMode.LIVE and not self.live_trading_confirm:
-            raise ValueError(
-                "TRADING_MODE=live 는 LIVE_TRADING_CONFIRM=true 를 함께 설정해야 합니다."
-            )
+            raise ValueError("TRADING_MODE=live requires LIVE_TRADING_CONFIRM=true.")
         return self
 
     @property
     def kiwoom_base_url(self) -> str | None:
-        """백테스트 모드에서는 브로커에 접속하지 않으므로 None."""
+        """Kiwoom API base URL for the current mode.
+
+        Returns:
+            The base URL, or None in backtest mode (no broker connection).
+        """
         return KIWOOM_BASE_URLS.get(self.trading_mode)

@@ -1,1 +1,1 @@
-"""목표 비중 계산 및 리밸런싱 주문 생성."""
+"""Target weights and rebalancing order generation."""

@@ -1,1 +1,1 @@
-"""규칙 기반 시그널 생성 → 후보 종목과 점수."""
+"""Rule-based signals producing candidate stocks and scores."""

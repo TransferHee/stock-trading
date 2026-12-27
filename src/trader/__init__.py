@@ -1,3 +1,3 @@
-"""규칙 기반 + LLM 하이브리드 주식 자동매매 에이전트."""
+"""Rule + LLM hybrid stock trading agent."""
 
 __version__ = "0.1.0"

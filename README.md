@@ -36,11 +36,13 @@
 
 ## 시작하기
 
+[uv](https://docs.astral.sh/uv/)가 필요합니다 (`brew install uv`).
+
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+uv sync                # .venv 생성 + 의존성 설치
 cp .env.example .env   # 키 입력
-pytest
+uv run pytest
+uv build               # 패키징 (dist/)
 ```
 
 실거래(`TRADING_MODE=live`)는 `LIVE_TRADING_CONFIRM=true`를 함께 설정해야만 동작합니다.

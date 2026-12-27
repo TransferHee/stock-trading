@@ -1,4 +1,4 @@
-# 전략 파라미터 (M1에서 구체화)
+# Strategy parameters (to be defined in M1)
 universe: kospi200
 rebalance: daily
 max_positions: 10
