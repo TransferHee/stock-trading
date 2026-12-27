@@ -15,7 +15,7 @@ def target_weights(scores: pd.Series, n: int = N_POSITIONS) -> pd.Series:
     """Equal 1/n weight for the top-n scored tickers.
 
     Args:
-        scores: Ticker scores, highest first (output of `strategy.score`).
+        scores: Ticker scores, highest first (output of a strategy's `score`).
         n: Number of positions.
 
     Returns:

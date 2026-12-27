@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from trader import strategy
+from trader.strategies import momentum
 
 DAYS = 300
 
@@ -17,12 +17,12 @@ def frame(**cols: np.ndarray) -> pd.DataFrame:
 
 
 def test_uptrend_scores_downtrend_excluded():
-    s = strategy.score(frame(up=series(0.002, 0.01), down=series(-0.002, 0.01)))
+    s = momentum.score(frame(up=series(0.002, 0.01), down=series(-0.002, 0.01)))
     assert list(s.index) == ["up"]
 
 
 def test_lower_volatility_ranks_higher():
-    s = strategy.score(frame(calm=series(0.002, 0.005), wild=series(0.002, 0.03)))
+    s = momentum.score(frame(calm=series(0.002, 0.005), wild=series(0.002, 0.03)))
     assert list(s.index) == ["calm", "wild"]
 
 
@@ -31,9 +31,15 @@ def test_short_history_and_delisted_excluded():
     young[:100] = np.nan
     gone = series(0.002, 0.01)
     gone[-1] = np.nan
-    s = strategy.score(frame(ok=series(0.002, 0.01), young=young, gone=gone))
+    s = momentum.score(frame(ok=series(0.002, 0.01), young=young, gone=gone))
     assert list(s.index) == ["ok"]
 
 
 def test_not_enough_rows_returns_empty():
-    assert strategy.score(frame(a=series(0.002)).iloc[:200]).empty
+    assert momentum.score(frame(a=series(0.002)).iloc[:200]).empty
+
+
+def test_params_are_overridable():
+    closes = frame(a=series(0.002, 0.01)).iloc[:150]
+    assert momentum.score(closes).empty
+    assert not momentum.score(closes, lookback=120, trend=100).empty
