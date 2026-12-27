@@ -16,8 +16,8 @@ dist/
 build/
 
 # Local data / logs
-data/
-logs/
+/data/
+/logs/
 *.db
 *.sqlite
 *.parquet

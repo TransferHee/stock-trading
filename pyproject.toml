@@ -8,8 +8,10 @@ dependencies = [
     "httpx>=0.27",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
-    "pandas>=2.2",
+    "pandas>=2.2,<3",
     "pyyaml>=6.0",
+    "pykrx>=1.2.10",
+    "pyarrow>=27.0.0",
 ]
 
 [dependency-groups]
