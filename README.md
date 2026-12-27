@@ -21,6 +21,7 @@
 | `src/trader/data/ohlcv.py` | 수정주가 일봉 수집, 종목별 Parquet 증분 저장 |
 | `src/trader/data/universe.py` | KOSPI200 월별 구성종목 스냅샷 (생존 편향 방지, 교체 예정 #2) |
 | `src/trader/strategy.py` | 규칙 시그널: 200일선 위 종목의 변동성 조정 12-1 모멘텀 점수 |
+| `src/trader/portfolio.py` | 상위 10종목 1/10 고정 비중(나머지 현금), 2% 밴드 리밸런싱 주문 |
 
 ## 로드맵
 
