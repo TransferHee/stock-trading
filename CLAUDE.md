@@ -23,7 +23,8 @@
 ## 현재 구조
 
 - `src/trader/data/ohlcv.py` — pykrx 수정주가 일봉 수집, 종목별 Parquet 증분 저장
-- `src/trader/data/universe.py` — KOSPI200 월별 구성종목 스냅샷 (생존 편향 방지)
+- `src/trader/data/universe.py` — KOSPI200 월별 구성종목 스냅샷 (생존 편향 방지). ⚠️ KRX 스크래핑 차단으로 교체 예정 (#2)
+- `src/trader/strategy.py` — 규칙 시그널: 200일선 위 종목의 변동성 조정 12-1 모멘텀 점수
 - `tests/` — pytest (외부 API는 monkeypatch로 대체)
 - 로컬 데이터는 `/data/` (git 제외)
 

@@ -50,6 +50,23 @@ def load_ohlcv(ticker: str, data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
     return pd.read_parquet(data_dir / f"{ticker}.parquet")
 
 
+def load_closes(tickers: list[str], data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
+    """Load stored close prices for several tickers side by side.
+
+    Args:
+        tickers: 6-digit KRX tickers.
+        data_dir: Directory holding `{ticker}.parquet` files.
+
+    Returns:
+        Close prices indexed by date, one column per ticker (NaN where a
+        ticker was not listed).
+
+    Raises:
+        FileNotFoundError: If a ticker has not been collected yet.
+    """
+    return pd.DataFrame({t: load_ohlcv(t, data_dir)["close"] for t in tickers})
+
+
 def update_ohlcv(
     ticker: str,
     data_dir: Path = DEFAULT_DATA_DIR,
