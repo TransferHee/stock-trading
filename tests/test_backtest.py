@@ -67,6 +67,15 @@ def test_monthly_trades_only_on_first_trading_day_of_month():
     assert (r["turnover"] > 0).tolist() == [True, False, True, False, False]
 
 
+def test_trend_break_sells_mid_month_without_waiting():
+    days = pd.bdate_range("2024-01-01", periods=5)
+    opens = pd.DataFrame({"a": 10.0}, index=days)
+    closes = pd.DataFrame({"a": [10.0, 10.0, 4.0, 4.0, 4.0]}, index=days)
+    r = backtest.run(always("a"), opens, closes, cash=1000, n=1)
+    # bought Jan 2; Jan 3 close falls below its average -> sold at Jan 4 open
+    assert r["positions"].tolist() == [1, 1, 0, 0]
+
+
 def test_report():
     eq = pd.Series([100.0, 120.0, 90.0, 135.0], index=pd.date_range("2024-01-01", periods=4))
     rep = backtest.report(eq)
